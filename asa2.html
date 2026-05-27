@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="mg">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kuroiler PRO SAFE V3 ++ ORGANIZED</title>
+
+<style>
+body{
+font-family:Arial;
+background:#eef2f7;
+margin:0;
+padding:10px;
+}
+
+.dark{background:#1e1e1e;color:white;}
+h1{text-align:center}
+
+.topbar{display:flex;gap:10px;justify-content:flex-end;margin-bottom:10px;}
+
+.dashboard{display:flex;gap:10px;flex-wrap:wrap;}
+.left{flex:1;min-width:280px;}
+.right{flex:2;min-width:300px;}
+
+form,.stats{
+background:white;
+padding:10px;
+border-radius:10px;
+margin-bottom:10px;
+}
+
+.dark form,.dark .stats,.dark .card{background:#2c2c2c;}
+
+input,select,button{
+width:100%;
+padding:8px;
+margin:5px 0;
+border-radius:6px;
+border:1px solid #ccc;
+box-sizing:border-box;
+}
+
+button{
+background:#27ae60;
+color:white;
+border:none;
+cursor:pointer;
+}
+
+#cards{
+display:grid;
+grid-template-columns:repeat(auto-fill,minmax(320px,1fr));
+gap:10px;
+}
+
+.card{
+background:white;
+padding:12px;
+border-radius:10px;
+position:relative;
+font-size:14px;
+box-shadow:0 2px 6px rgba(0,0,0,0.1);
+}
+
+.del{
+position:absolute;
+top:8px;
+right:8px;
+background:transparent;
+border:none;
+color:#888;
+font-size:18px;
+cursor:pointer;
+}
+.del:hover{color:red;}
+
+.rouge{border-left:5px solid red}
+.bleu{border-left:5px solid blue}
+.vert{border-left:5px solid green}
+.orange{border-left:5px solid orange}
+
+.ponteCard{
+border-left:5px solid gold !important;
+background:#fffdf5;
+}
+
+.small{font-size:12px;color:#777;}
+.big{font-size:22px;font-weight:bold;}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:5px;}
+.statItem{padding:8px;background:#f4f4f4;border-radius:8px;}
+.dark .statItem{background:#444;}
+</style>
+</head>
+
+<body>
+
+<h1>🐔 KUROILER PRO SAFE V3 ++ ORGANIZED</h1>
+
+<div class="topbar">
+<button onclick="toggleDark()">🌙</button>
+<button onclick="exportData()">💾</button>
+</div>
+
+<div class="stats" id="stats"></div>
+
+<div class="dashboard">
+
+<div class="left">
+<form id="form">
+<h3>➕ Ajouter Groupe</h3>
+<input id="isany" type="number" placeholder="Isan'akoho" required>
+
+<select id="equipe">
+<option value="rouge">Rouge</option>
+<option value="bleu">Bleu</option>
+<option value="vert">Vert</option>
+<option value="orange">Orange</option>
+</select>
+
+<input id="date" type="date" required>
+
+<button>Ajouter</button>
+</form>
+</div>
+
+<div class="right">
+<div id="cards"></div>
+</div>
+
+</div>
+
+<script>
+
+let form=document.getElementById("form");
+let cards=document.getElementById("cards");
+let stats=document.getElementById("stats");
+
+function save(d){localStorage.setItem("farm",JSON.stringify(d));}
+function load(){return JSON.parse(localStorage.getItem("farm"))||[];}
+function ageDays(date){return Math.floor((new Date()-new Date(date))/(1000*60*60*24));}
+
+/* alimentation */
+function feedType(age){
+if(age<=28) return "Démarrage";
+if(age<=60) return "Croissance";
+return "Ponte / Finition";
+}
+
+function feedPrice(age){
+if(age<=28) return 4000;
+if(age<=60) return 3500;
+return 4200;
+}
+
+function food(age){
+if(age<7) return 15;
+if(age<14) return 30;
+if(age<30) return 60;
+if(age<60) return 100;
+if(age<90) return 120;
+return 140;
+}
+
+/* poids */
+function weightEstimate(age){
+if(age<=0) return 40;
+if(age<=7) return 180;
+if(age<=14) return 450;
+if(age<=21) return 800;
+if(age<=28) return 1200;
+if(age<=35) return 1700;
+if(age<=42) return 2200;
+if(age<=49) return 2600;
+if(age<=56) return 3000;
+return 3200;
+}
+
+function toggleDark(){document.body.classList.toggle("dark");}
+
+function exportData(){
+let data=JSON.stringify(load(),null,2);
+let blob=new Blob([data],{type:"application/json"});
+let a=document.createElement("a");
+a.href=URL.createObjectURL(blob);
+a.download="kuroiler_data.json";
+a.click();
+}
+
+/* STATS */
+function renderStats(){
+let all=load();
+let total=0,sold=0,dead=0,revenue=0,eggs=0;
+
+all.forEach(i=>{
+total+=(i.stock||0);
+sold+=(i.sold||0);
+dead+=(i.dead||0);
+revenue+=(i.revenue||0);
+eggs+=(i.eggs||0);
+});
+
+stats.innerHTML=`
+<h3>📊 Statistiques</h3>
+<div class="grid2">
+<div class="statItem">🐔 Stock: <b>${total}</b></div>
+<div class="statItem">❌ Vendu: <b>${sold}</b></div>
+<div class="statItem">💀 Mort: <b>${dead}</b></div>
+<div class="statItem">💰 Revenu: <b>${revenue} Ar</b></div>
+<div class="statItem">🥚 Atody: <b>${eggs}</b></div>
+</div>
+`;
+}
+
+/* render (SORT CLEAN) */
+function render(){
+cards.innerHTML="";
+
+load()
+.sort((a,b)=> (a.equipe.includes("-PONTE") - b.equipe.includes("-PONTE")))
+.forEach((d,i)=>draw(d,i));
+
+renderStats();
+}
+
+function draw(d,i){
+
+let age = ageDays(d.date);
+let week = Math.floor(age/7);
+let stock = d.stock ?? d.isany;
+let poids = weightEstimate(age);
+
+let isPonte = d.equipe.includes("-PONTE");
+let typeLabel = isPonte ? "🥚 PONTE" : "🐔 ÉLEVAGE";
+
+let div=document.createElement("div");
+div.className="card "+(d.equipe||"rouge")+(isPonte ? " ponteCard" : "");
+
+div.innerHTML=`
+<button class="del">×</button>
+
+<div class="small"><b>${typeLabel}</b></div>
+
+<h3>${(d.equipe||"rouge").toUpperCase()}</h3>
+
+<div class="small">📅 ${d.date}<br>⏳ ${age} j (${week} sem)</div>
+
+<hr>
+
+<div class="big">🐔 ${stock}</div>
+
+<hr>
+
+<h4>📊 Alimentation</h4>
+<div class="small">
+🍽️ ${isPonte ? "Ponte / Production" : feedType(age)}<br>
+🍗 ${food(age)} g/j<br>
+💰 ${feedPrice(age)} Ar/kg<br>
+🔥 ${(food(age)/1000)*feedPrice(age)} Ar/j
+</div>
+
+<hr>
+
+<h4>⚖️ Poids estimé</h4>
+<div class="small">
+🐔 Lanja tokony ho azo: <b>${poids} g</b> (${(poids/1000).toFixed(2)} kg)
+</div>
+
+<hr>
+
+${isPonte ? `
+<h4>🥚 Groupe Ponte</h4>
+<div class="small">
+📅 Élevage début: <b>${d.date}</b><br>
+🥚 Début ponte: <b>${d.ponteDate || d.date}</b>
+</div>
+<hr>
+` : `
+<h4>Sexe</h4>
+<input class="male" type="number" placeholder="Lahy">
+<input class="female" type="number" placeholder="Vavy">
+<button class="sexBtn">Valider</button>
+<div class="small">Lahy: ${d.male||0} | Vavy: ${d.female||0}</div>
+
+<hr>
+
+<h4>🐔 Ponte</h4>
+<button class="eggBtn">Activer Ponte (5 mois min)</button>
+
+<hr>
+`}
+
+<h4>Vente</h4>
+<input class="sell" type="number" placeholder="Qty">
+<input class="price" type="number" placeholder="Prix">
+<button class="sellBtn">Vendre</button>
+
+<b>Total: ${d.revenue||0} Ar</b>
+
+<hr>
+
+<h4>📜 Historique vente</h4>
+<div class="small">
+${(d.saleHistory||[]).map(s=>
+`• ${s.date} | ${s.qty} x ${s.price} = ${s.total} Ar`
+).join("<br>") || "Aucune vente"}
+</div>
+`;
+
+/* delete */
+div.querySelector(".del").onclick=()=>{
+if(confirm("Hesorina ve ?")){
+let all=load();
+all.splice(i,1);
+save(all);
+render();
+}
+};
+
+/* actions only for élevage */
+if(!isPonte){
+
+div.querySelector(".sexBtn").onclick=()=>{
+let all=load();
+all[i].male=+div.querySelector(".male").value||0;
+all[i].female=+div.querySelector(".female").value||0;
+save(all);
+render();
+};
+
+div.querySelector(".eggBtn").onclick=()=>{
+let all = load();
+
+let age = ageDays(all[i].date);
+let female = all[i].female || 0;
+
+if(age < 150){
+alert("Tsy mbola 5 mois ny groupe");
+return;
+}
+
+if(female <= 0){
+alert("Tsy misy vavy");
+return;
+}
+
+all.push({
+isany: female,
+stock: female,
+equipe: all[i].equipe + "-PONTE",
+date: all[i].date,
+ponteDate: new Date().toISOString().split("T")[0],
+male: 0,
+female: female,
+sold: 0,
+revenue: 0,
+saleHistory:[]
+});
+
+all[i].female = 0;
+all[i].stock = (all[i].stock ?? all[i].isany) - female;
+if(all[i].stock < 0) all[i].stock = 0;
+
+save(all);
+render();
+};
+}
+
+/* sell */
+div.querySelector(".sellBtn").onclick=()=>{
+let q=+div.querySelector(".sell").value||0;
+let p=+div.querySelector(".price").value||0;
+
+if(q>0 && p>0){
+let all=load();
+let total=q*p;
+
+all[i].sold=(all[i].sold||0)+q;
+all[i].revenue=(all[i].revenue||0)+total;
+
+all[i].stock=(all[i].stock??all[i].isany)-q;
+if(all[i].stock<0) all[i].stock=0;
+
+all[i].saleHistory=all[i].saleHistory||[];
+all[i].saleHistory.push({
+date:new Date().toLocaleDateString(),
+qty:q,
+price:p,
+total:total
+});
+
+save(all);
+render();
+}
+};
+
+cards.appendChild(div);
+}
+
+form.onsubmit=(e)=>{
+e.preventDefault();
+let all=load();
+
+all.push({
+isany:+isany.value,
+stock:+isany.value,
+equipe:equipe.value,
+date:date.value,
+male:0,
+female:0,
+sold:0,
+revenue:0,
+saleHistory:[]
+});
+
+save(all);
+form.reset();
+render();
+};
+
+render();
+
+</script>
+</body>
+</html>
